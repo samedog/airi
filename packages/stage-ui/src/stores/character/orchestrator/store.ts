@@ -9,10 +9,12 @@ import { onScopeDispose, ref } from 'vue'
 import { useCharacterNotebookStore, useCharacterStore } from '../'
 import { useAiriRuntimePrompt } from '../../../composables/use-airi-runtime-prompt'
 import { useLLM } from '../../ai/chat-llm/llm'
+import { useMemoryStore } from '../../memory'
 import { useModsServerChannelStore } from '../../mods/api/channel-server'
 import { useAiriCardStore } from '../../modules/airi-card'
 import { useConsciousnessStore } from '../../modules/consciousness'
 import { useCharacterRuntimeConfig } from '../runtime-config'
+import { createSparkMemoryPlugin } from './spark-memory'
 
 export { sparkNotifyCommandSchema } from '@proj-airi/core-agent/agents/spark-notify'
 
@@ -33,6 +35,7 @@ export const useCharacterOrchestratorStore = defineStore('character-orchestrator
   const cardStore = useAiriCardStore()
   const runtimeConfig = useCharacterRuntimeConfig()
   const notebookStore = useCharacterNotebookStore()
+  const memory = useMemoryStore()
   const runtimePrompt = useAiriRuntimePrompt()
   const modsServerChannelStore = useModsServerChannelStore()
   const activeReactionSessionIds = new Map<string, string | undefined>()
@@ -91,6 +94,10 @@ export const useCharacterOrchestratorStore = defineStore('character-orchestrator
           characterStore.onSparkNotifyReactionStreamEnd(eventId, text)
           activeReactionSessionIds.delete(eventId)
         },
+      }),
+      createSparkMemoryPlugin({
+        memory,
+        characterId: () => runtimeConfig.resolveStageCharacter()?.characterId,
       }),
     ],
   })

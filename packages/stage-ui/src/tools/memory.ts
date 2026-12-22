@@ -31,8 +31,8 @@ const BODY_LIMIT = 2000
 // Strict function calling needs every property in `required`, in nested objects too, so a new entry gives a null id.
 const entrySchema = strictObject({
   id: pipe(nullable(string()), description('The id of the entry to change, as the memory index shows it. Null for a new entry.')),
-  description: pipe(string(), minLength(1), maxLength(DESCRIPTION_LIMIT), regex(/\S/), description('One line for the index. When the fact fits in one line, write the fact itself. Otherwise write when the fact matters.')),
-  body: pipe(string(), minLength(1), maxLength(BODY_LIMIT), regex(/\S/), description('The fact itself, with what makes it true or when it was said.')),
+  description: pipe(string(), minLength(1), maxLength(DESCRIPTION_LIMIT), regex(/\S/), description('One line for the index. When the fact fits in one line, write the fact itself. Otherwise write when the fact matters. In the language the owner used.')),
+  body: pipe(string(), minLength(1), maxLength(BODY_LIMIT), regex(/\S/), description('The fact itself, with what makes it true or when it was said. In the language the owner used.')),
 })
 const writeParameters = strictObject({
   entries: pipe(array(entrySchema), minLength(1), description('Every fact to save in this turn, one entry per fact.')),
@@ -87,6 +87,7 @@ export function composeMemoryPrompt(index: string, options: { approvals?: boolea
     `Read entries with ${READ_MEMORY_TOOL_NAME} when they matter for your reply. An index line that already states the fact needs no read.`,
     `Save with ${WRITE_MEMORY_TOOL_NAME} only when someone asks you to remember something, or states a lasting fact. Most turns save nothing.`,
     'One fact per entry. To update an entry, write it with its id instead of adding a near copy. Never save what a recipe already holds, your own rules, codes, passwords, or secrets.',
+    'Write entries in the language the owner used when stating the fact, and keep that language when you update them. A memory in another language leaks into every later reply.',
     ...(options.recipes ? [`A rule for how you act later, such as "when I say X, do Y", is a recipe and no memory. Propose it with ${PROPOSE_RECIPE_TOOL_NAME}.`] : []),
     `Forget an entry by its id with ${FORGET_MEMORY_TOOL_NAME} when it turns out wrong or someone asks.`,
     options.approvals

@@ -2,6 +2,7 @@ import type { IdValueRow, KeyValueRow } from '@proj-airi/stage-shared/storage'
 import type { Table } from 'dexie'
 import type { Driver, Storage, StorageValue } from 'unstorage'
 
+import indexedDbDriver from 'unstorage/drivers/indexedb'
 import memoryDriver from 'unstorage/drivers/memory'
 
 import {
@@ -156,6 +157,10 @@ function mountClientStorage(target: Storage, resolveProfileId: () => string): St
   target.mount('device', createClientDbDriver({ table: blobsTable, memoryScope: () => BLOBS_DB_NAME, keyField: 'key', keyPrefix: BLOB_KEY_PREFIXES.device }, 'files'))
   target.mount('chat-assets', createClientDbDriver({ table: blobsTable, memoryScope: () => BLOBS_DB_NAME, keyField: 'key', keyPrefix: BLOB_KEY_PREFIXES.chatAssets }, 'files'))
   target.mount('stickers:images', createClientDbDriver({ table: blobsTable, memoryScope: () => BLOBS_DB_NAME, keyField: 'key', keyPrefix: BLOB_KEY_PREFIXES.stickerImages }, 'files'))
+
+  // Fork-only: imported VRM attachments are user-local files in their own database, keyed by asset ID.
+  // They stay outside the profile databases, so every profile reads the same library.
+  target.mount('vrm-attachments', indexedDbDriver({ dbName: 'airi-vrm-attachments', storeName: 'assets' }))
 
   return target
 }

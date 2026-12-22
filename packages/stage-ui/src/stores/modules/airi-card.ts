@@ -1,4 +1,5 @@
 import type { Card, ccv3 } from '@proj-airi/ccc'
+import type { VrmAnimationBindings } from '@proj-airi/stage-shared/vrm-animations'
 import type {
   Live2DExpressionControl,
   Live2DModelControls,
@@ -16,6 +17,7 @@ import localeMessages from '@proj-airi/i18n/locales'
 
 import { errorMessageFrom } from '@moeru/std'
 import { defineProfileSetting, getProfileSettingValue, PROFILE_CHAT_SCOPE_ID, readDeletedCharacterIds, setProfileSettingValue, softDeleteProfileSetting, useProfileCharactersRef, useProfileSetting } from '@proj-airi/stage-shared/storage'
+import { normalizeVrmAnimationBindings, removeVrmAnimationAssetFromBindings } from '@proj-airi/stage-shared/vrm-animations'
 import { inspectLive2DModelControls } from '@proj-airi/stage-ui-live2d/controls/manifest'
 import { isLive2DControlEnabled } from '@proj-airi/stage-ui-live2d/controls/policy'
 import { isEqual } from 'es-toolkit'
@@ -29,6 +31,7 @@ import { toast } from 'vue-sonner'
 import { useAnalytics } from '../../composables/use-analytics'
 import { DEFAULT_ARTISTRY_WIDGET_SPAWNING_PROMPT } from '../../constants/prompts/character-defaults'
 import { formatLive2DActPrompt } from '../../constants/prompts/live2d-act'
+import { formatVrmActPrompt } from '../../constants/prompts/vrm-act'
 import { documentMirrorRepo } from '../../database/repos/account-sync.repo'
 import { chatSessionsRepo } from '../../database/repos/chat-sessions.repo'
 import { documentSyncRepo } from '../../database/repos/document-sync.repo'
@@ -55,6 +58,7 @@ import { useProviderConfigStore } from '../providers/config'
 import { useProviderStore } from '../providers/provider'
 import { useSettingsStageModel } from '../settings/stage-model'
 import { useSyncPreferencesStore } from '../sync-preferences'
+import { useVrmAnimationCatalogStore } from '../vrm-animation-catalog'
 import { useArtistryStore } from './artistry'
 import { useConsciousnessStore } from './consciousness'
 import { configureAsDefaultsIfEmpty, refreshOfficialTranscriptionCatalog, unconfigureAuthenticationProviders } from './default'
@@ -177,6 +181,7 @@ function resolveSystemPrompt(
   card: AiriCard | undefined,
   expressions: readonly Live2DExpressionControl[],
   motions: readonly Live2DMotionControl[],
+  vrmMotions: readonly { name: string }[] = [],
 ): string {
   if (!card)
     return ''
@@ -190,6 +195,7 @@ function resolveSystemPrompt(
     card.scenario,
     card.extensions.airi.modules.artistry?.widgetInstruction,
     formatLive2DActPrompt(expressions, motions),
+    formatVrmActPrompt(vrmMotions),
   ].filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
 
   return systemPromptParts.join('\n\n')
@@ -233,6 +239,7 @@ export const useAiriCardStore = defineStore('airi-card', () => {
   /** Cloud sync is a device choice, on by default. The sync section of the account settings owns it. */
   const cloudSyncEnabled = computed(() => syncPreferences.isEnabled('characters'))
   const displayModels = useDisplayModelsStore()
+  const vrmAnimationCatalog = useVrmAnimationCatalogStore(pinia)
 
   const cards = useProfileCharactersRef<AiriCard>({ listenToChanges: false })
   // Only the synchronization leader writes it, so the store does not return it.
@@ -575,6 +582,81 @@ export const useAiriCardStore = defineStore('airi-card', () => {
     })
 
     return true
+  }
+
+  async function updateVrmAnimationBindings(characterId: string, avatarModelId: string, animations: VrmAnimationBindings) {
+    const card = toRaw(cards.value.get(characterId))
+    if (!card)
+      return false
+
+    const avatarModelIndex = card.extensions.airi.avatarModels.findIndex(model => model.id === avatarModelId)
+    const avatarModel = card.extensions.airi.avatarModels[avatarModelIndex]
+    if (!avatarModel || avatarModel.type !== 'vrm')
+      return false
+
+    const avatarModels = [...card.extensions.airi.avatarModels]
+    avatarModels[avatarModelIndex] = {
+      ...avatarModel,
+      config: {
+        ...avatarModel.config,
+        animations: normalizeVrmAnimationBindings(animations),
+      },
+    }
+    cards.value.set(characterId, {
+      ...card,
+      extensions: {
+        ...card.extensions,
+        airi: {
+          ...card.extensions.airi,
+          avatarModels,
+        },
+      },
+    })
+
+    return true
+  }
+
+  /** Removes a deleted library asset from every VRM avatar model on every card. */
+  function removeVrmAnimationAsset(assetId: string) {
+    let changed = false
+
+    for (const [characterId, card] of [...cards.value]) {
+      let cardChanged = false
+      const avatarModels = card.extensions.airi.avatarModels.map((model) => {
+        if (model.type !== 'vrm')
+          return model
+
+        const result = removeVrmAnimationAssetFromBindings(model.config.animations, assetId)
+        if (!result.changed)
+          return model
+
+        cardChanged = true
+        return {
+          ...model,
+          config: {
+            ...model.config,
+            animations: result.bindings,
+          },
+        }
+      })
+
+      if (!cardChanged)
+        continue
+
+      changed = true
+      cards.value.set(characterId, {
+        ...card,
+        extensions: {
+          ...card.extensions,
+          airi: {
+            ...card.extensions.airi,
+            avatarModels,
+          },
+        },
+      })
+    }
+
+    return changed
   }
 
   async function setCharacterDefaultAvatarModelFromDisplayModel(characterId: string, displayModelId: string) {
@@ -1739,8 +1821,14 @@ export const useAiriCardStore = defineStore('airi-card', () => {
     if (!card)
       return resolveSystemPrompt(undefined, emptyLive2DExpressions, emptyLive2DMotions)
 
-    if (characterId === activeCardId.value)
-      return resolveSystemPrompt(card, enabledLive2DExpressions.value, enabledLive2DMotions.value)
+    if (characterId === activeCardId.value) {
+      return resolveSystemPrompt(
+        card,
+        enabledLive2DExpressions.value,
+        enabledLive2DMotions.value,
+        selectedAvatarModel.value?.type === 'vrm' ? vrmAnimationCatalog.assets : [],
+      )
+    }
 
     const avatarModel = resolveDefaultAvatarModel(card)
     if (avatarModel?.type !== 'live2d')
@@ -1853,6 +1941,8 @@ export const useAiriCardStore = defineStore('airi-card', () => {
     resetState,
     selectAvatarModel,
     updateLive2DControlPolicy,
+    updateVrmAnimationBindings,
+    removeVrmAnimationAsset,
     initialize,
     activateCard,
     configureForAuthentication,
@@ -1863,6 +1953,7 @@ export const useAiriCardStore = defineStore('airi-card', () => {
       activeCard.value,
       enabledLive2DExpressions.value,
       enabledLive2DMotions.value,
+      selectedAvatarModel.value?.type === 'vrm' ? vrmAnimationCatalog.assets : [],
     )),
   }
 }, {

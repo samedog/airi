@@ -21,9 +21,9 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
-  electronAppQuit,
   electronOpenAnnouncements,
   electronOpenSettings,
+  electronWindowClose,
   noticeWindowEventa,
 } from '../../../../shared/eventa'
 import { createPlaybackSpeakingReader } from '../../../composables/playback-speaking-reader'
@@ -52,7 +52,8 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const openSettings = useElectronEventaInvoke(electronOpenSettings)
-const quitApp = useElectronEventaInvoke(electronAppQuit)
+// Fork-only: the app menu closes the window, and the main window hides AIRI to the tray.
+const closeWindow = useElectronEventaInvoke(electronWindowClose)
 const requestNotice = useElectronEventaInvoke(noticeWindowEventa.openWindow)
 
 // Account: one row at the top, as an app menu shows who is signed in. The main window owns sign-in.
@@ -177,7 +178,7 @@ function centerWindow() {
 }
 
 function quit() {
-  quitApp()
+  closeWindow()
 }
 
 // The menu window mounts the menu with its first request, so the menu can mount already open.
@@ -374,7 +375,7 @@ useBackdropSurface(() => characterSurfaceAnchor.value?.closest<HTMLElement>('[ro
       {{ t('tamagotchi.stage.controls-island.settings') }}
     </MenuItem>
     <MenuItem data-testid="controls-island-quit" @select="quit">
-      {{ t('tamagotchi.stage.controls-island.quit') }}
+      {{ t('tamagotchi.stage.controls-island.close') }}
     </MenuItem>
   </DropdownMenu>
 </template>

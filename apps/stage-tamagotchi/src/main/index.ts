@@ -66,11 +66,13 @@ import { deliverTerminalNotice } from './services/airi/mcp-servers/terminal-noti
 import { setupExtensionHost } from './services/airi/plugins'
 import { createBuiltInExtensionKits } from './services/airi/plugins/kits'
 import { setupArtistryBridge } from './services/airi/widgets/artistry-bridge'
-import { isExternallyUpdatedInstall, setupAutoUpdater } from './services/electron/auto-updater'
+import { setupAutoUpdater } from './services/electron/auto-updater'
 import { setupSherpawModelAssetsProtocol } from './services/electron/bundled-sherpaw-assets'
 import { setupGlobalShortcutService } from './services/electron/global-shortcut'
+import { setupKaraoke } from './services/electron/karaoke'
 import { setupPermissionHandlers } from './services/electron/media-permissions'
 import { setupSherpawModelAssets } from './services/electron/sherpaw-model-assets'
+import { setupVrmAnimations } from './services/electron/vrm-animations'
 import { setupTray } from './tray'
 import { setupAboutWindowReusable } from './windows/about'
 import { setupAnnouncementsWindowReusable } from './windows/announcements'
@@ -289,6 +291,8 @@ app.whenReady().then(async () => {
   setupSherpawModelAssets(createContext(ipcMain).context)
   setupElectronAuthManager(createContext(ipcMain).context)
   defineInvokeHandler(createContext(ipcMain).context, electronErrorReportingSet, enabled => errorReporting.setEnabled(Boolean(enabled)))
+  setupVrmAnimations(createContext(ipcMain).context)
+  setupKaraoke(createContext(ipcMain).context)
   setupPermissionHandlers(session.defaultSession, hasSelectedScreenCaptureSource)
 
   // Initialize file logger and register the hook
@@ -312,7 +316,9 @@ app.whenReady().then(async () => {
   const autoUpdater = injeca.provide('services:auto-updater', {
     dependsOn: { appConfig },
     build: ({ dependsOn }) => setupAutoUpdater({
-      enabled: !isExternallyUpdatedInstall(),
+      // This fork has no signed update feed. Keep every updater path disabled so the
+      // upstream feed cannot replace the custom build.
+      enabled: false,
       getStoredUpdateLane: () => dependsOn.appConfig.get()?.updateChannel,
       setStoredUpdateLane: (lane) => {
         const currentConfig = dependsOn.appConfig.get()

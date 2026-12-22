@@ -59,6 +59,7 @@ import { createCardEventTool } from '../tools/card-event'
 import { createTimerTools, LIST_TIMERS_TOOL_NAME, listTimersContent } from '../tools/card-timers'
 import { composeDrawCardPrompt, createDrawCardTool, DRAW_CARD_TOOL_NAME, drawCardContent } from '../tools/draw-card'
 import { askedQuestionOf, createJudgeRecipeTool, decisionCopy } from '../tools/judge-recipe'
+import { createKaraokeTools } from '../tools/karaoke'
 import { projectMcpCatalogHistory } from '../tools/mcp-catalog-projection'
 import { composeMemoryPrompt, createMemoryApprovalTools, createMemoryTools } from '../tools/memory'
 import { composeRecipeProposalPrompt, createProposeRecipeTool, dropUnheldProposals, releaseProposals } from '../tools/propose-recipe'
@@ -2284,6 +2285,10 @@ export const useChatStore = defineStore('chat', () => {
         const card = () => cardOfTurn(payload.sessionId, payload.messageId)
         return [
           ...llmToolsStore.getToolsByNames(...references.map(tool => tool.name)),
+          // Always available, like the wake-word tool: the singer must work
+          // without the owner selecting it, and a registration in the synced
+          // tool store does not reach this request.
+          ...await createKaraokeTools(),
           ...scoped ? [] : [await createWakeWordTool({ characterId, setWords: wakeWords.setWords })],
           ...(recipeScope
             ? await createUseRecipeTool({

@@ -412,6 +412,9 @@ chat:
       png: The tool reports matching PNG markers. Task not verified.
       invalid-png: The tool reports a failed PNG check. Task not verified.
     running-one: 'Using {name}'
+    karaoke:
+      sing: Sing a song
+      stop: Stop the song
     failed-one: "{name} didn't finish"
     combo-running: 'Combo ×{count}'
     combo: '{count}-hit combo'

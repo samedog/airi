@@ -170,7 +170,6 @@ catalog:
   '@moeru/three-mmd': 0.2.0-beta.3
   '@moeru/three-mmd-physics-ammo': 0.2.0-beta.3
   '@napi-rs/image': ^1.16.1
-  '@nekopaw/tempora': 0.4.0-alpha.1
   '@node-macos-disclaim/darwin-arm64': ^0.0.1
   '@node-macos-disclaim/darwin-x64': ^0.0.1
   '@opentelemetry/api': ^1.10.0

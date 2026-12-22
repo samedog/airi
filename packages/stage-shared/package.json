@@ -22,10 +22,12 @@
     "./analytics/sentry": "./src/analytics/sentry.ts",
     "./analytics/sentry-vite": "./src/analytics/sentry-vite.ts",
     "./beat-sync": "./src/beat-sync/index.ts",
+    "./beat-sync/audio-capture": "./src/beat-sync/audio-capture.ts",
     "./chat-request": "./src/chat-request.ts",
     "./computer-use": "./src/computer-use.ts",
     "./global-shortcut": "./src/global-shortcut/index.ts",
     "./godot-stage": "./src/godot-stage/index.ts",
+    "./karaoke": "./src/karaoke.ts",
     "./model-assets": "./src/model-assets/index.ts",
     "./plugin-host": "./src/plugin-host.ts",
     "./request-timeout": "./src/request-timeout.ts",
@@ -38,6 +40,8 @@
     "./stores/screen-ambient-light": "./src/stores/screen-ambient-light.ts",
     "./types/io-trace": "./src/types/io-trace.ts",
     "./types/pinia-action-event": "./src/types/pinia-action-event.ts",
+    "./vrm-animations": "./src/vrm-animations.ts",
+    "./vrm-attachments": "./src/vrm-attachments.ts",
     "./electron-renderer": "./src/electron-renderer.d.ts",
     "./composables": "./src/composables/index.ts",
     "./webgpu": "./src/webgpu/index.ts"
@@ -61,7 +65,6 @@
   "devDependencies": {
     "@electron-toolkit/preload": "catalog:",
     "@moeru/eventa": "catalog:",
-    "@nekopaw/tempora": "catalog:",
     "@proj-airi/electron-screen-capture": "workspace:^",
     "@sentry/bundler-plugins": "catalog:",
     "@types/audioworklet": "catalog:"

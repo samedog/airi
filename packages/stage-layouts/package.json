@@ -60,7 +60,6 @@
     "vue-sonner": "catalog:"
   },
   "devDependencies": {
-    "@nekopaw/tempora": "catalog:",
     "@types/audioworklet": "catalog:",
     "@types/culori": "catalog:",
     "@types/three": "catalog:",

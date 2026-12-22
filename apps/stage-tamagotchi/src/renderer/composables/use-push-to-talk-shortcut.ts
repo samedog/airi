@@ -4,7 +4,7 @@ import type { ShortcutTryEvent } from '@proj-airi/stage-ui/stores/device-permiss
 import { errorMessageFrom } from '@moeru/std'
 import { getElectronEventaContext, useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
 import { isSameKeyCombination, ShortcutFailureReasons } from '@proj-airi/stage-shared/global-shortcut'
-import { defineDeviceSetting, useDeviceSetting } from '@proj-airi/stage-shared/storage'
+import { defineDeviceSetting, rawLocalStorage, useDeviceSetting } from '@proj-airi/stage-shared/storage'
 import { useVoicePushToTalk } from '@proj-airi/stage-ui/composables/voice-input-mode'
 import { isMacOS } from 'std-env'
 import { onScopeDispose, watch } from 'vue'
@@ -17,12 +17,18 @@ import { isSafeSpotlightAccelerator } from '../../shared/spotlight-shortcut'
 // The settings that this module reads and writes.
 defineDeviceSetting('hearing', 'push-to-talk-shortcut')
 defineDeviceSetting('hearing', 'push-to-talk-shortcut-error')
+defineDeviceSetting('hearing', 'push-to-talk-shortcut-default-v2')
 
 export { PUSH_TO_TALK_SHORTCUT_ID }
 
-/** Returns the default hold shortcut. Ctrl+Shift+Space has no default system meaning on macOS, Windows, or common Linux desktops. */
+/** Marks the one-time move from the old Ctrl+Shift+Space default. */
+const PUSH_TO_TALK_DEFAULT_MIGRATION_KEY = 'settings/hearing/push-to-talk-shortcut-default-v2'
+/** The default before Ctrl+Alt+Shift+Space. */
+const legacyDefaultPushToTalkAccelerator: ShortcutAccelerator = { modifiers: ['ctrl', 'shift'], key: 'Space' }
+
+/** Returns the default hold shortcut. Ctrl+Alt+Shift+Space avoids common OS and editor shortcuts. */
 export function defaultPushToTalkAccelerator(): ShortcutAccelerator {
-  return { modifiers: ['ctrl', 'shift'], key: 'Space' }
+  return { modifiers: ['ctrl', 'alt', 'shift'], key: 'Space' }
 }
 
 /**
@@ -42,8 +48,26 @@ export function isHoldableAccelerator(accelerator: ShortcutAccelerator) {
  * `registrationError` is the latest result of the stage window. An empty string means that the shortcut is registered or not needed.
  */
 export function usePushToTalkShortcutSettings() {
+  const accelerator = useDeviceSetting<ShortcutAccelerator>('hearing.push-to-talk-shortcut', defaultPushToTalkAccelerator())
+  // The marker was a `localStorage` key before the device settings migration.
+  const defaultMigrated = useDeviceSetting<boolean>(
+    'hearing.push-to-talk-shortcut-default-v2',
+    () => rawLocalStorage()?.getItem(PUSH_TO_TALK_DEFAULT_MIGRATION_KEY) === 'true',
+  )
+
+  // Existing installations stored the old default. Move only that exact value once,
+  // so a later deliberate choice of Ctrl+Shift+Space stays untouched.
+  if (!defaultMigrated.value) {
+    if (accelerator.value.key === legacyDefaultPushToTalkAccelerator.key
+      && accelerator.value.modifiers.length === legacyDefaultPushToTalkAccelerator.modifiers.length
+      && legacyDefaultPushToTalkAccelerator.modifiers.every(modifier => accelerator.value.modifiers.includes(modifier))) {
+      accelerator.value = defaultPushToTalkAccelerator()
+    }
+    defaultMigrated.value = true
+  }
+
   return {
-    accelerator: useDeviceSetting<ShortcutAccelerator>('hearing.push-to-talk-shortcut', defaultPushToTalkAccelerator()),
+    accelerator,
     registrationError: useDeviceSetting<ShortcutFailureReason | ''>('hearing.push-to-talk-shortcut-error', ''),
   }
 }
