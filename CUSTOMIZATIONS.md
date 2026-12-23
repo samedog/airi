@@ -58,6 +58,11 @@ upstream changes without first separating the fork-only held-expression behavior
   `voice.activeTurns`, resetting the expression when either speech or the response turn ends.
   Upstream does not use held expression state and instead relies on a 3-second expression timeout,
   so this regression does not apply upstream.
+- `resolve.dedupe: ['vue-router']` in `apps/stage-tamagotchi/electron.vite.config.ts` — the
+  lockfile carries two `vue-router` peer variants (`esbuild@0.27.7` and `esbuild@0.28.2`), and
+  `stage-ui` resolved one while the app router used the other. The renderer then bundled two
+  router instances, `useRoute()` returned `undefined` in the settings page, and the settings
+  window showed only its header. Upstream PR #3913 added this dedupe to `stage-web` only.
 
 ## Platform scope
 
