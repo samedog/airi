@@ -1,3 +1,5 @@
+import type { ExecutableTool } from '@xsai/text'
+
 import type { MemoryEntry } from '../../../types/memory'
 import type { SparkMemoryPluginOptions, SparkMemorySource } from './spark-memory'
 
@@ -31,12 +33,12 @@ function memorySource(overrides: Partial<SparkMemorySource> = {}): SparkMemorySo
 function options(overrides: Partial<SparkMemoryPluginOptions> = {}): SparkMemoryPluginOptions {
   return {
     memory: memorySource(),
-    activeCardId: () => 'aluqah',
+    characterId: () => 'aluqah',
     ...overrides,
   }
 }
 
-const call = { messages: [], toolCallId: 'call' }
+const call = { callId: 'call' }
 
 describe('spark memory plugin', () => {
   it('exposes memory tools and the persona index when tools are supported', async () => {
@@ -49,7 +51,7 @@ describe('spark memory plugin', () => {
     expect(memory.ready).toHaveBeenCalledOnce()
     expect(memory.indexFor).toHaveBeenCalledWith('aluqah')
     expect(session?.systemInstructions?.[0]).toContain('Memory index:')
-    expect(session?.tools?.map(tool => tool.function.name)).toEqual([
+    expect(session?.tools?.map(tool => tool.name)).toEqual([
       'builtIn_readMemory',
       'builtIn_writeMemory',
       'builtIn_forgetMemory',
@@ -81,7 +83,7 @@ describe('spark memory plugin', () => {
   it('uses default when no card is active', async () => {
     const memory = memorySource()
     await createSparkMemorySession({
-      ...options({ memory, activeCardId: () => undefined }),
+      ...options({ memory, characterId: () => undefined }),
       supportsTools: true,
     })
 
@@ -124,9 +126,9 @@ describe('spark memory plugin', () => {
       ...options({ memory }),
       supportsTools: true,
     })
-    const write = session?.tools?.[1]
-    const read = session?.tools?.[0]
-    const forget = session?.tools?.[2]
+    const write = session?.tools?.[1] as ExecutableTool
+    const read = session?.tools?.[0] as ExecutableTool
+    const forget = session?.tools?.[2] as ExecutableTool
 
     await write!.execute({ entries: [{ id: null, description: 'New fact.', body: 'Body.' }] }, call)
     await read!.execute({ ids: ['entry-id'] }, call)

@@ -84,10 +84,11 @@ let disposeGodotStageStatusListener: (() => void) | undefined
 let disposeGodotViewSnapshotListener: (() => void) | undefined
 let disposeGodotViewErrorListener: (() => void) | undefined
 
+const { t } = useI18n()
 const usesGodotStage = computed(() => stageModelRenderer.value === 'godot')
 const godotToggleLabel = computed(() => usesGodotStage.value
-  ? 'Back to Built-in Stage'
-  : 'Switch to Godot Stage (Experimental)')
+  ? t('settings.godot.switch-back')
+  : t('settings.godot.switch-to'))
 const godotStatusMessage = computed(() => {
   if (godotStageError.value)
     return godotStageError.value
@@ -288,7 +289,6 @@ async function syncGodotSceneInput(model: DisplayModel) {
   }
 }
 
-const { t } = useI18n()
 const { trackFeatureUsed } = useAnalytics()
 
 async function handleGodotStageToggle() {
@@ -437,10 +437,10 @@ onUnmounted(() => {
 meta:
   layout: settings
   titleKey: settings.pages.models.title
-  subtitleKey: settings.title
+  subtitleKey: settings.pages.card.title
   descriptionKey: settings.pages.models.description
   icon: i-solar:people-nearby-bold-duotone
-  settingsEntry: true
+  settingsEntry: false
   order: 4
   stageTransition:
     name: slide

@@ -90,6 +90,12 @@ export default defineConfig({
       // Keep only native modules there: they use `__dirname` or load `.node` and binary files at runtime.
       // Put every pure JS package in `devDependencies`, so main bundles it and app.asar does not copy it again.
       externalizeDeps: true,
+      lib: {
+        entry: {
+          index: resolve(import.meta.dirname, 'src/main/index.ts'),
+          terminal: resolve(import.meta.dirname, 'src/main/terminal.ts'),
+        },
+      },
     },
     plugins: [
       ErgosphereMain({ launcher: 'src/launcher/index.ts' }),
@@ -230,6 +236,7 @@ export default defineConfig({
     },
 
     resolve: {
+      dedupe: ['vue-router'],
       alias: {
         '@proj-airi/server-sdk': resolve(join(import.meta.dirname, '..', '..', 'packages', 'server-sdk', 'src')),
         '@proj-airi/i18n': resolve(join(import.meta.dirname, '..', '..', 'packages', 'i18n', 'src')),

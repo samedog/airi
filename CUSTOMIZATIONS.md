@@ -15,7 +15,7 @@ artifacts, not the source of truth.
 - Upstream merge target: `upstream/main` at `36113ac5c` (2026-11-16)
 - Current patch baseline: `upstream/main` at `36113ac5c`
 - Current patch artifact: `patches/airi-custom-upstream-main.patch`
-- Fork version: `0.15.5` across all workspace manifests (PR #5). `upstream/main` still reports `0.15.4`, so keep the fork version through a sync and bump it again at release time. The Pocket Android and iOS build-number files keep the upstream values because this fork ships the Linux desktop build.
+- Fork version: the sync branch to `upstream/main` at `fb310abbc` carries upstream `0.16.2`, because the sync drops the fork version bump from the patch. Bump the fork version in its own PR after the sync merges, as PR #5 did for `0.15.5`. The Pocket Android and iOS build-number files keep the upstream values because this fork ships the Linux desktop build.
 
 The `v0.13.1` and `v0.14.1` tags are version references only. They are not patch bases.
 The previous custom tree is preserved on `custom/airi-v0.12`. Upstream is merged deliberately
@@ -42,6 +42,9 @@ does not carry a local copy.
 
 - [#3350](https://github.com/moeru-ai/airi/pull/3350) `fix(stage-ui-three): clear stale VRM
   visemes after speech` — merged upstream at `2d7a8fa09`.
+- [#3369](https://github.com/moeru-ai/airi/pull/3369) `fix(stage-ui): serialize speech playback
+  groups` — merged upstream at `7b622c86d` (2026-12-22). Upstream now serializes groups with
+  `new Playback(driver, { serialized: true })`, so the fork carries no local copy.
 
 ## Fork-only fixes
 
@@ -55,6 +58,11 @@ upstream changes without first separating the fork-only held-expression behavior
   `voice.activeTurns`, resetting the expression when either speech or the response turn ends.
   Upstream does not use held expression state and instead relies on a 3-second expression timeout,
   so this regression does not apply upstream.
+- `resolve.dedupe: ['vue-router']` in `apps/stage-tamagotchi/electron.vite.config.ts` — the
+  lockfile carries two `vue-router` peer variants (`esbuild@0.27.7` and `esbuild@0.28.2`), and
+  `stage-ui` resolved one while the app router used the other. The renderer then bundled two
+  router instances, `useRoute()` returned `undefined` in the settings page, and the settings
+  window showed only its header. Upstream PR #3913 added this dedupe to `stage-web` only.
 
 ## Platform scope
 
@@ -123,6 +131,8 @@ actually removes the other platform builds.
   `spectrum-scale`) on store initialization.
 - The generic `AudioSpectrumVisualizer` remains in the component library because voice cards still
   use it; it is no longer part of the Beat Sync page.
+- Upstream's devtools "send beat to character" controls are not carried, because the fork removed
+  the `signalBeatSyncBeat` API with the Tempora analyser.
 
 Reason: Beat Sync needs a Linux desktop audio path, a selectable source, and a speed signal that
 follows the musical tempo without the Tempora worklet dependency. Tempora was CPU-expensive and
@@ -169,11 +179,9 @@ restore Tempora or reintroduce that API.
   - stops a gesture before stashing a mixer;
   - restores idle loop/clamp state when a cached action is reused;
   - logs a missing animation and returns instead of throwing.
-- `packages/stage-ui/src/libs/speech/serialized-playback.ts` serializes voice playback groups
-  so replies, sparks, and notifications wait for the current group to finish or stop instead of
-  talking over each other. It preserves the optional `output` and `connect` fields, and
-  `serialized-playback.test.ts` covers finish release, stop release, and clip order. `Stage.vue`
-  uses it for voice output. This is the same fix that upstream PR #3369 proposes.
+- Speech playback serialization comes from upstream (`new Playback(driver, { serialized: true })`,
+  PR #3369). The fork removed its `libs/speech/serialized-playback.ts` wrapper and its test when
+  the sync adopted the upstream code.
 - Speech-held VRM expressions follow the active voice turn and release when the response drains.
   This prevents a stale expression from resurfacing after the window regains focus.
 
@@ -275,6 +283,18 @@ Reason: the old shortcuts collide with KDE's Deselect and common editor bindings
 - Removed the stale `tempora` cspell entry and updated the generated UI audit row for the Beat Sync
   settings page.
 
+### Local settings storage
+
+- Fork stores use upstream device settings instead of `localStorage`. The keys are
+  `beat-sync.audio-source`, `beat-sync.vibe-energy-gain`, `karaoke.selected-song`,
+  `karaoke.library-cache`, `karaoke.volume`, `vrm.animation-catalog`, `vrm.animation-bindings`,
+  `vrm.attachment-assets`, `vrm.attachment-bindings`, `vrm.mesh-visibility`,
+  `vrm.mesh-categories`, and `hearing.push-to-talk-shortcut-default-v2`.
+- Each store reads its old `localStorage` key once as the initial setting value through
+  `libs/settings/legacy-local-storage.ts`, so an existing installation keeps its selections,
+  animation bindings, attachments, and mesh visibility.
+- These settings stay on the device and never sync to the account.
+
 ## Validation for the Beat Sync update
 
 - Full workspace typecheck: 60/60 tasks pass.
@@ -326,16 +346,16 @@ Reason: the old shortcuts collide with KDE's Deselect and common editor bindings
   Only `title` and `audio` are required. `lyrics` is enhanced LRC (`[mm:ss.xx]` lines with `<mm:ss.xx>` word tags); `visemes` is `[{ "t": 34.82, "d": 0.3, "v": "aa" }]` with `aa`/`ee`/`ih`/`oh`/`ou`; the stems are optional. `vocalOffsetMs` records how late the vocal stem starts inside the mix, so the player can start the lip-sync tap in sync. Without `durationSec`, the library reads a WAV header, so a manually copied MP3 should declare it.
 - The audio is decoded with Web Audio `decodeAudioData`, so WAV, FLAC, OGG/Opus and MP3 all work; WAV is the lossless default the local renderer produces.
 - No song files enter the repository or a release artifact; the app only reads `userData`.
-- Stage wiring: `Stage.vue` fans `connectSpeech` out to `voice.connectSpeechNode` and the player's `connectOutput`. The mix goes to the speakers; the vocal stem (or the mix when there is no stem) feeds the lip-sync node and analyser, so the mouth follows the voice. When the manifest has `vocalOffsetMs`, the vocal tap starts that late so it stays aligned with the mix. `speechActive` combines `nowSpeaking` and `isPlaying` for the VRM prop and the Live2D mouth loop.
+- Stage wiring: `Stage.vue` fans `connectSpeech` out to `voice.connectSpeechNode` and the player's `connectOutput`. The mix goes to the speakers; the vocal stem (or the mix when there is no stem) feeds the lip-sync node and analyser, so the mouth follows the voice. When the manifest has `vocalOffsetMs`, the vocal tap starts that late so it stays aligned with the mix. `speechActive` combines `nowSpeaking` and `isPlaying` for the VRM prop and the Live2D lip sync. Upstream's pyoko-web Live2D lip sync reads speech through `connectSpeech`, so the fork keeps no wLipSync loop in `Stage.vue`.
 - Playback belongs to the stage window. The settings window and the stage window are separate renderers with their own `AudioContext`, so only the window that mounts `Stage.vue` plays audio and drives the mouth. `Stage.vue` calls `karaokePlayer.attachStage()` on mount; `detachStage()` stops on unmount. The settings page calls `requestPlay` and `requestStop`, which post `{ type: 'play', songId }` or `{ type: 'stop' }` on the `airi-karaoke-playback-command` broadcast channel. The stage posts `airi-karaoke-playback-state` back for the progress bar and for play errors. Both channels are declared in `packages/stage-shared/src/karaoke.ts`.
-- **Singing on request.** `packages/stage-ui/src/tools/karaoke.ts` adds two model-facing tools: `builtIn_singSong` (`song` optional; picks a random installed song when the title is omitted, matched case-insensitively against the title or the folder id) and `builtIn_stopSong`. They are resolved by `resolveBuiltInTools` in `stores/ai/chat-llm/tool-resolver.ts` alongside MCP, and only when `karaokePlayer.stageHost` is true, because playback exists only in the window that mounts `Stage.vue`; settings windows, headless callers and tests get no singer tools instead of tools that cannot work. `pickSong` is exported and unit-tested (`tools/karaoke.test.ts`).
+- **Singing on request.** `packages/stage-ui/src/tools/karaoke.ts` adds two model-facing tools: `builtIn_singSong` (`song` required, with `"any"` as the free-choice sentinel; matched case-insensitively against the title or the folder id) and `builtIn_stopSong`. `stores/chat.ts` appends them to every chat request, next to the wake-word tool. Without a karaoke store (unit tests, headless callers) they resolve to nothing. `pickSong` is exported and unit-tested (`tools/karaoke.test.ts`).
 - `composables/use-airi-runtime-prompt.ts` appends a fixed English `KARAOKE_PROMPT` telling the model to call `builtIn_singSong` instead of claiming it sings. It is deliberately outside the i18n bundle: the keys there are guarded by `te()`, so a locale missing one blanks the whole runtime prompt. The split-locale test expectations are untouched.
 - `stores/ai/chat-llm/llm.test.ts` mocks the tools barrel, so it now stubs `karaoke` as empty (`vi.fn(async () => [])`); the resolver suite itself resolves to `[]` without a stage host, so its assertions stay.
 - The library cache in `stores/karaoke.ts` merges instead of replacing. A window can list only part of the library (the stage has been observed with one song while settings lists three), and a shorter listing used to overwrite the cache, so `pickSong` with "any" returned the same song every time. `mergeCachedSongs()` unions the fresh listing with the cache by id (fresh wins), assigns the union back to `songs` so every window picks from the full library, and `removeSong` prunes the cache entry.
 - `builtIn_singSong` takes `song` as a required string with the sentinel `"any"`. An optional parameter made the model emit empty tool arguments on a generic request, and a gateway rejection of those arguments made it stop sending tools for the rest of the session. `normaliseSongRequest()` maps `any` and the empty string to "no title", which `pickSong` turns into a random pick.
 - The karaoke tools are appended to every chat request in `stores/chat.ts`, next to the wake-word and judge tools. The request's tool list came from `llmToolsStore` references plus those unconditional entries only, so a `registerKaraokeTools()` / `defaultActive` registration never reached the model.
 - `karaoke-player.ts` gates `play()` on `waitForSpeechIdle()`, which watches `speaking.nowSpeaking` with a 1.5 s grace period and a 20 s timeout, so a song starts after the spoken answer instead of over it. The `sing` command carries `songId` through the broadcast channel so a title resolved in the chat window reaches the stage.
-- Still pending: the lyrics overlay and the `visemes.json` timeline driver (the mouth currently follows the vocal audio through wLipSync).
+- Still pending: the lyrics overlay and the `visemes.json` timeline driver (the mouth currently follows the vocal audio through upstream's pyoko-web lip sync).
 
 ## Language of model-written text
 

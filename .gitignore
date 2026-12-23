@@ -118,7 +118,6 @@ web-ext.config.ts
 
 # Data
 .postgres
-twitter-session.json
 
 # Symlinks created by nix build
 result*
@@ -150,6 +149,7 @@ docs/ai/context/verifications/
 .playwright-mcp/
 .vitest-attachments
 __screenshots__
+**/.histoire/vitest-attachments/
 .vishot/
 .alint/
 .alintcache

@@ -1,7 +1,13 @@
 import { clampBeatSyncVibeEnergyGain, DEFAULT_BEAT_SYNC_VIBE_ENERGY_GAIN } from '@proj-airi/stage-shared/beat-sync'
-import { useLocalStorageManualReset } from '@proj-airi/stage-shared/composables'
+import { defineDeviceSetting, useDeviceSetting } from '@proj-airi/stage-shared/storage'
 import { defineStore } from 'pinia'
 import { watch } from 'vue'
+
+import { legacyLocalStorageValue } from '../../libs/settings/legacy-local-storage'
+
+// The settings that this module reads and writes.
+defineDeviceSetting('beat-sync', 'audio-source')
+defineDeviceSetting('beat-sync', 'vibe-energy-gain')
 
 export const useSettingsBeatSync = defineStore('settings-beat-sync', () => {
   // Remove settings that no longer have a consumer.
@@ -12,13 +18,13 @@ export const useSettingsBeatSync = defineStore('settings-beat-sync', () => {
   }
   catch {}
 
-  const audioSourceId = useLocalStorageManualReset<string>(
-    'settings/beat-sync/audio-source',
-    '',
+  const audioSourceId = useDeviceSetting<string>(
+    'beat-sync.audio-source',
+    () => legacyLocalStorageValue('settings/beat-sync/audio-source', ''),
   )
-  const vibeEnergyGain = useLocalStorageManualReset<number>(
-    'settings/beat-sync/vibe-energy-gain',
-    DEFAULT_BEAT_SYNC_VIBE_ENERGY_GAIN,
+  const vibeEnergyGain = useDeviceSetting<number>(
+    'beat-sync.vibe-energy-gain',
+    () => legacyLocalStorageValue('settings/beat-sync/vibe-energy-gain', DEFAULT_BEAT_SYNC_VIBE_ENERGY_GAIN),
   )
 
   // Normalize persisted and cross-window values before the UI or Stage sees

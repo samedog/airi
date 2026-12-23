@@ -7,17 +7,23 @@ import type {
 } from '@proj-airi/stage-shared/vrm-attachments'
 
 import { errorMessageFrom } from '@moeru/std'
+import { defineDeviceSetting, useDeviceSetting } from '@proj-airi/stage-shared/storage'
 import { DEFAULT_VRM_ATTACHMENT_TRANSFORM, vrmAttachmentFormatFromFileName } from '@proj-airi/stage-shared/vrm-attachments'
-import { useBroadcastChannel, useLocalStorage } from '@vueuse/core'
+import { useBroadcastChannel } from '@vueuse/core'
 import { nanoid } from 'nanoid'
 import { defineStore } from 'pinia'
 import { prefixStorage } from 'unstorage'
 import { onScopeDispose, reactive, ref, watch } from 'vue'
 
 import { storage } from '../database/storage'
+import { legacyLocalStorageValue } from '../libs/settings/legacy-local-storage'
 
 const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024
 const ATTACHMENT_CHANNEL = 'airi-vrm-attachments'
+
+// The settings that this module reads and writes.
+defineDeviceSetting('vrm', 'attachment-assets')
+defineDeviceSetting('vrm', 'attachment-bindings')
 
 // The raw keys stay `vrm-attachment:<id>` so files written by the previous localforage store remain readable.
 const attachmentFiles = prefixStorage(storage, 'vrm-attachments')
@@ -31,10 +37,10 @@ function formatName(format: VrmAttachmentFormat) {
 }
 
 export const useVrmAttachmentsStore = defineStore('vrm-attachments', () => {
-  const assets = useLocalStorage<VrmAttachmentAsset[]>('settings/vrm/attachment-assets', [])
-  const bindingsByModel = useLocalStorage<Record<string, VrmAttachmentBinding[]>>(
-    'settings/vrm/attachment-bindings',
-    {},
+  const assets = useDeviceSetting<VrmAttachmentAsset[]>('vrm.attachment-assets', () => legacyLocalStorageValue('settings/vrm/attachment-assets', []))
+  const bindingsByModel = useDeviceSetting<Record<string, VrmAttachmentBinding[]>>(
+    'vrm.attachment-bindings',
+    () => legacyLocalStorageValue('settings/vrm/attachment-bindings', {}),
   )
   const assetUrls = reactive<Record<string, string>>({})
   const loading = ref(false)

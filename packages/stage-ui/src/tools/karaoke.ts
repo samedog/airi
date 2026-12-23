@@ -1,7 +1,9 @@
 import type { KaraokeSongAsset } from '@proj-airi/stage-shared/karaoke'
+import type { ExecutableTool, JSONSchema7 } from '@xsai/text'
 
-import { tool } from '@xsai/tool'
-import { z } from 'zod'
+import { tool } from '@xsai/text'
+import { description, pipe, safeParse, strictObject, string } from 'valibot'
+import { toJsonSchema } from 'xsschema'
 
 import { useKaraokeStore } from '../stores/karaoke'
 import { useKaraokePlayerStore } from '../stores/karaoke-player'
@@ -33,61 +35,71 @@ export function pickSong(songs: KaraokeSongAsset[], requested?: string): Karaoke
   return songs[Math.floor(Math.random() * songs.length)]
 }
 
-const tools = [
-  tool({
-    name: 'builtIn_singSong',
-    description: [
-      'Sing a karaoke song that is installed in the app: the character performs it on stage with',
-      'the lyrics, the backing track and lip sync. Use this whenever the owner asks you to sing,',
-      'or to sing a particular song by name. Do not claim you are singing without calling it.',
-    ].join(' '),
-    parameters: z.object({
-      song: z.string().describe(
-        'Title or part of the title, or "any" to let you choose. Always pass a value; never omit it.',
-      ),
+const singSongParameters = strictObject({
+  song: pipe(string(), description('Title or part of the title, or "any" to let you choose. Always pass a value; never omit it.')),
+})
+
+const stopSongParameters = strictObject({})
+
+async function createKaraokeToolList(): Promise<ExecutableTool[]> {
+  return [
+    tool({
+      name: 'builtIn_singSong',
+      description: [
+        'Sing a karaoke song that is installed in the app: the character performs it on stage with',
+        'the lyrics, the backing track and lip sync. Use this whenever the owner asks you to sing,',
+        'or to sing a particular song by name. Do not claim you are singing without calling it.',
+      ].join(' '),
+      inputSchema: await toJsonSchema(singSongParameters) as JSONSchema7,
+      strict: true,
+      execute: async (rawInput) => {
+        const parsed = safeParse(singSongParameters, rawInput)
+        if (!parsed.success)
+          return 'Pass the song title, or "any" to let me choose.'
+        const { song } = parsed.output
+        const karaoke = useKaraokeStore()
+        const player = useKaraokePlayerStore()
+
+        // Prefer an explicit id: whichever window can list the library resolves the
+        // song, and the stage window only has to play it. When this window cannot
+        // list either, the stage resolves the request against its own library.
+        if (karaoke.songs.length === 0)
+          await karaoke.refresh()
+        if (karaoke.songs.length === 0)
+          karaoke.restoreCachedSongs()
+        const wanted = normaliseSongRequest(song)
+        const chosen = pickSong(karaoke.songs, wanted)
+
+        // The stage starts the song once the reply has been spoken; `requestSing`
+        // carries an id when this window could resolve one, else the query.
+        await player.requestSing(wanted, chosen?.id)
+
+        await new Promise(resolve => setTimeout(resolve, 1800))
+
+        const state = player.activeState
+        const result = state?.error
+          ? `The stage could not sing: ${state.error}`
+          : state?.isPlaying
+            ? `Now singing${chosen ? ` "${chosen.name}"` : wanted ? ` "${wanted}"` : ''}.`
+            : 'I queued the song and start it as soon as I finish talking.'
+        return result
+      },
     }),
-    execute: async ({ song }) => {
-      const karaoke = useKaraokeStore()
-      const player = useKaraokePlayerStore()
-
-      // Prefer an explicit id: whichever window can list the library resolves the
-      // song, and the stage window only has to play it. When this window cannot
-      // list either, the stage resolves the request against its own library.
-      if (karaoke.songs.length === 0)
-        await karaoke.refresh()
-      if (karaoke.songs.length === 0)
-        karaoke.restoreCachedSongs()
-      const wanted = normaliseSongRequest(song)
-      const chosen = pickSong(karaoke.songs, wanted)
-
-      // The stage starts the song once the reply has been spoken; `requestSing`
-      // carries an id when this window could resolve one, else the query.
-      await player.requestSing(wanted, chosen?.id)
-
-      await new Promise(resolve => setTimeout(resolve, 1800))
-
-      const state = player.activeState
-      const result = state?.error
-        ? `The stage could not sing: ${state.error}`
-        : state?.isPlaying
-          ? `Now singing${chosen ? ` "${chosen.name}"` : wanted ? ` "${wanted}"` : ''}.`
-          : 'I queued the song and start it as soon as I finish talking.'
-      return result
-    },
-  }),
-  tool({
-    name: 'builtIn_stopSong',
-    description: 'Stop the karaoke song that is playing, for example when the owner asks you to stop singing.',
-    parameters: z.object({}),
-    execute: async () => {
-      const player = useKaraokePlayerStore()
-      if (!player.isPlaying)
-        return 'Nothing is playing.'
-      player.requestStop()
-      return 'Stopped the song.'
-    },
-  }),
-]
+    tool({
+      name: 'builtIn_stopSong',
+      description: 'Stop the karaoke song that is playing, for example when the owner asks you to stop singing.',
+      inputSchema: await toJsonSchema(stopSongParameters) as JSONSchema7,
+      strict: true,
+      execute: async () => {
+        const player = useKaraokePlayerStore()
+        if (!player.isPlaying)
+          return 'Nothing is playing.'
+        player.requestStop()
+        return 'Stopped the song.'
+      },
+    }),
+  ]
+}
 
 /**
  * The karaoke tools, or none when no karaoke store can be reached.
@@ -114,8 +126,5 @@ export async function createKaraokeTools() {
   catch {
     return []
   }
-  return Promise.all(tools)
+  return createKaraokeToolList()
 }
-
-/** Alias used by `resolveLlmTools`. */
-export const karaoke = createKaraokeTools

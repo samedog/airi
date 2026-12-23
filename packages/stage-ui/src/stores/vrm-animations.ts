@@ -4,7 +4,7 @@ import { defineInvoke } from '@moeru/eventa'
 import { createContext } from '@moeru/eventa/adapters/electron/renderer'
 import { errorMessageFrom } from '@moeru/std'
 import { isElectronWindow } from '@proj-airi/stage-shared'
-import { useLocalStorageManualReset } from '@proj-airi/stage-shared/composables'
+import { defineDeviceSetting, useDeviceSetting } from '@proj-airi/stage-shared/storage'
 import {
   electronVrmAnimationImport,
   electronVrmAnimationRead,
@@ -18,6 +18,7 @@ import { useBroadcastChannel } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
+import { legacyLocalStorageValue } from '../libs/settings/legacy-local-storage'
 import { useVrmAnimationCatalogStore } from './vrm-animation-catalog'
 
 interface VrmAnimationBindingBroadcast {
@@ -26,6 +27,9 @@ interface VrmAnimationBindingBroadcast {
 }
 
 const BINDING_CHANNEL = 'airi-vrm-animation-bindings'
+
+// The settings that this module reads and writes.
+defineDeviceSetting('vrm', 'animation-bindings')
 
 /**
  * Reads the desktop VRM animation library from the main process.
@@ -39,9 +43,9 @@ export const useVrmAnimationsStore = defineStore('vrm-animations', () => {
   const loading = ref(false)
   const error = ref<string>()
   const catalogStore = useVrmAnimationCatalogStore()
-  const bindingsByModel = useLocalStorageManualReset<Record<string, VrmAnimationBindingsInput>>(
-    'settings/vrm/animation-bindings',
-    () => ({}),
+  const bindingsByModel = useDeviceSetting<Record<string, VrmAnimationBindingsInput>>(
+    'vrm.animation-bindings',
+    () => legacyLocalStorageValue('settings/vrm/animation-bindings', {}),
   )
   const objectUrls = new Map<string, string>()
   const objectUrlRequests = new Map<string, Promise<string | undefined>>()

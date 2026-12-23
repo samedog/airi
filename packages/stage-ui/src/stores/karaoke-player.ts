@@ -2,12 +2,17 @@ import type { KaraokePlaybackCommand, KaraokePlaybackState } from '@proj-airi/st
 
 import { errorMessageFrom } from '@moeru/std'
 import { KARAOKE_PLAYBACK_COMMAND_CHANNEL, KARAOKE_PLAYBACK_STATE_CHANNEL, pickKaraokeSong } from '@proj-airi/stage-shared/karaoke'
-import { useBroadcastChannel, useLocalStorage } from '@vueuse/core'
+import { defineDeviceSetting, useDeviceSetting } from '@proj-airi/stage-shared/storage'
+import { useBroadcastChannel } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
+import { legacyLocalStorageValue } from '../libs/settings/legacy-local-storage'
 import { useAudioContext, useSpeakingStore } from './audio'
 import { useKaraokeStore } from './karaoke'
+
+// The settings that this module reads and writes.
+defineDeviceSetting('karaoke', 'volume')
 
 /**
  * Plays one karaoke song through the shared audio graph.
@@ -19,7 +24,7 @@ import { useKaraokeStore } from './karaoke'
 export const useKaraokePlayerStore = defineStore('karaoke-player', () => {
   const { audioContext } = useAudioContext()
   const karaoke = useKaraokeStore()
-  const volume = useLocalStorage('settings/karaoke/volume', 0.9)
+  const volume = useDeviceSetting('karaoke.volume', () => legacyLocalStorageValue('settings/karaoke/volume', 0.9))
   const isPlaying = ref(false)
   const currentTime = ref(0)
   const duration = ref(0)

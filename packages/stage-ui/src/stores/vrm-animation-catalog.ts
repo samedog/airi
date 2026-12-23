@@ -1,8 +1,13 @@
 import type { VrmAnimationAsset } from '@proj-airi/stage-shared/vrm-animations'
 
-import { useLocalStorageManualReset } from '@proj-airi/stage-shared/composables'
+import { defineDeviceSetting, useDeviceSetting } from '@proj-airi/stage-shared/storage'
 import { defineStore } from 'pinia'
 import { watch } from 'vue'
+
+import { legacyLocalStorageValue } from '../libs/settings/legacy-local-storage'
+
+// The settings that this module reads and writes.
+defineDeviceSetting('vrm', 'animation-catalog')
 
 function normalizeAssets(value: unknown): VrmAnimationAsset[] {
   if (!Array.isArray(value))
@@ -30,9 +35,9 @@ function sortAssets(assets: readonly VrmAnimationAsset[]) {
  * round trip before they can list available motion names.
  */
 export const useVrmAnimationCatalogStore = defineStore('vrm-animation-catalog', () => {
-  const assets = useLocalStorageManualReset<VrmAnimationAsset[]>(
-    'settings/vrm/animation-catalog',
-    () => [],
+  const assets = useDeviceSetting<VrmAnimationAsset[]>(
+    'vrm.animation-catalog',
+    () => legacyLocalStorageValue('settings/vrm/animation-catalog', []),
   )
 
   watch(assets, (value) => {

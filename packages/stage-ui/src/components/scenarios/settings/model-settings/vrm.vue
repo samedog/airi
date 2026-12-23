@@ -386,14 +386,14 @@ const settingsLockClass = computed(() => {
 const envOptions = computed(() => [
   {
     value: 'hemisphere',
-    label: 'Hemisphere',
+    label: t('settings.vrm.environment.hemisphere'),
     icon: envSelect.value === 'hemisphere'
       ? 'i-solar:forbidden-circle-bold rotate-45'
       : 'i-solar:forbidden-circle-linear rotate-45',
   },
   {
     value: 'skyBox',
-    label: 'SkyBox',
+    label: t('settings.vrm.environment.skybox'),
     icon: envSelect.value === 'skyBox'
       ? 'i-solar:gallery-circle-bold'
       : 'i-solar:gallery-circle-linear',

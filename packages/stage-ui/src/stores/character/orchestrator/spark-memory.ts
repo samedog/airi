@@ -16,7 +16,7 @@ export interface SparkMemorySource {
 
 export interface SparkMemoryPluginOptions {
   memory: SparkMemorySource
-  activeCardId: () => string | undefined
+  characterId: () => string | undefined
 }
 
 /**
@@ -32,7 +32,7 @@ export async function createSparkMemorySession(
     return undefined
 
   await options.memory.ready()
-  const persona = options.activeCardId() || 'default'
+  const persona = options.characterId() || 'default'
 
   return {
     systemInstructions: [composeMemoryPrompt(options.memory.indexFor(persona))],

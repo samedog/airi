@@ -10,9 +10,15 @@ import {
   electronKaraokeSongReveal,
   electronKaraokeSongsList,
 } from '@proj-airi/stage-shared/karaoke'
-import { useLocalStorage } from '@vueuse/core'
+import { defineDeviceSetting, useDeviceSetting } from '@proj-airi/stage-shared/storage'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+
+import { legacyLocalStorageValue } from '../libs/settings/legacy-local-storage'
+
+// The settings that this module reads and writes.
+defineDeviceSetting('karaoke', 'selected-song')
+defineDeviceSetting('karaoke', 'library-cache')
 
 /**
  * Reads the desktop karaoke library from the main process.
@@ -26,10 +32,10 @@ export const useKaraokeStore = defineStore('karaoke', () => {
   const songs = ref<KaraokeSongAsset[]>([])
   const loading = ref(false)
   const error = ref<string>()
-  const selectedSongId = useLocalStorage('settings/karaoke/selected-song', '')
+  const selectedSongId = useDeviceSetting('karaoke.selected-song', () => legacyLocalStorageValue('settings/karaoke/selected-song', ''))
   // The stage window can read a song by id but has been seen with an empty list,
   // so the newest successful listing is cached for it to fall back on.
-  const cachedSongs = useLocalStorage<KaraokeSongAsset[]>('settings/karaoke/library-cache', [])
+  const cachedSongs = useDeviceSetting<KaraokeSongAsset[]>('karaoke.library-cache', () => legacyLocalStorageValue('settings/karaoke/library-cache', []))
   const supported = computed(() => typeof window !== 'undefined' && isElectronWindow(window))
   const selectedSong = computed(() => songs.value.find(song => song.id === selectedSongId.value))
 

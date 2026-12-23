@@ -7,7 +7,9 @@ import type { IOTraceRecordingService } from '../../../services/airi/io-trace-re
 import type { McpManager } from '../../../services/airi/mcp-servers'
 import type { AutoUpdater } from '../../../services/electron/auto-updater'
 import type { GlobalShortcutService } from '../../../services/electron/global-shortcut'
+import type { OpenAnnouncementsWindow } from '../../announcements'
 import type { ChatWindowManager } from '../../chat'
+import type { ControlsMenuWindowManager } from '../../controls-menu'
 import type { EditorWindowManager } from '../../editor'
 import type { NoticeWindowManager } from '../../notice'
 import type { OnboardingWindowManager } from '../../onboarding'
@@ -21,8 +23,12 @@ import { ipcMain } from 'electron'
 import {
   electronCenterMainWindow,
   electronChatButtonStateChanged,
+  electronChatMagnetChanged,
+  electronControlsMenuOpen,
   electronGetChatButtonState,
   electronMainPageMounted,
+  electronMainWindowRefreshUnread,
+  electronOpenAnnouncements,
   electronOpenChat,
   electronOpenEditor,
   electronOpenInlay,
@@ -42,6 +48,8 @@ import { setupBaseWindowElectronInvokes } from '../../shared/window'
 
 export async function setupMainWindowElectronInvokes(params: {
   window: BrowserWindow
+  /** The app menu of the controls island. It opens in its own window, so it can extend past this one. */
+  controlsMenu: ControlsMenuWindowManager
   editorWindow: EditorWindowManager
   settingsWindow: SettingsWindowManager
   chatWindow: ChatWindowManager
@@ -56,6 +64,8 @@ export async function setupMainWindowElectronInvokes(params: {
   ioTraceRecording: IOTraceRecordingService
   inlayWindow: () => Promise<BrowserWindow>
   globalShortcut: GlobalShortcutService
+  /** Opens the announcements window, when an operator marked an unread announcement to open by itself on desktop. */
+  openAnnouncementsWindow: OpenAnnouncementsWindow
   /** Owns the main window's pin, which fullscreen mode overrides. */
   setPinned: (pinned: boolean) => void
   /** Centers the main window on its display, and returns its new bounds. Fullscreen mode centers the bounds it returns to. */
@@ -70,7 +80,7 @@ export async function setupMainWindowElectronInvokes(params: {
 
   await setupBaseWindowElectronInvokes({ context, window: params.window, serverChannel: params.serverChannel, i18n: params.i18n, setAlwaysOnTop: params.setPinned })
   // The stage renderer owns the voice host, so it registers the Push to Talk hold shortcut and receives its key events.
-  params.globalShortcut.registerWindow({ context, window: params.window })
+  params.globalShortcut.registerWindow({ context, window: params.window, voiceHost: true })
   createWidgetsService({ context, widgetsManager: params.widgetsManager, window: params.window })
   createAutoUpdaterService({ context, window: params.window, service: params.autoUpdater })
   defineInvokeHandler(context, electronMainPageMounted, () => params.autoUpdater.markMainPageMounted())
@@ -91,9 +101,15 @@ export async function setupMainWindowElectronInvokes(params: {
       inlay.showInactive()
   })
   defineInvokeHandler(context, electronOpenSettings, payload => params.settingsWindow.openWindow(payload?.route))
+  defineInvokeHandler(context, electronOpenAnnouncements, payload => params.openAnnouncementsWindow(payload?.announcementId))
   defineInvokeHandler(context, electronOpenChat, () => params.chatWindow.toggle())
   defineInvokeHandler(context, electronGetChatButtonState, () => params.chatWindow.getButtonState())
   const stopChatButtonState = params.chatWindow.onButtonStateChange(state => context.emit(electronChatButtonStateChanged, state))
   onWindowClosed(params.window, stopChatButtonState)
+  const stopChatMagnet = params.chatWindow.onMagnetChange(state => context.emit(electronChatMagnetChanged, state))
+  onWindowClosed(params.window, stopChatMagnet)
   defineInvokeHandler(context, noticeWindowEventa.openWindow, payload => params.noticeWindow.open(payload))
+  defineInvokeHandler(context, electronControlsMenuOpen, request => params.controlsMenu.open(request))
+  const stopControlsMenuRead = params.controlsMenu.onNotificationsRead(() => context.emit(electronMainWindowRefreshUnread, undefined))
+  onWindowClosed(params.window, stopControlsMenuRead)
 }

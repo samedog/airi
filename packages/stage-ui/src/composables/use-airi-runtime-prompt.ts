@@ -3,12 +3,6 @@ import { useI18n } from 'vue-i18n'
 
 import { EMOTION_EmotionMotionName_value, EMOTION_VALUES } from '../constants/emotions'
 
-const RUNTIME_PROMPT_KEYS = [
-  'base.prompt.emotion',
-  'base.prompt.emoji',
-  'base.prompt.suffix',
-]
-
 /**
  * Fork-only: tells the model it can perform karaoke.
  *
@@ -48,7 +42,7 @@ export function useAiriRuntimePrompt() {
   const { locale, t, te } = useI18n()
 
   return computed(() => {
-    if (!RUNTIME_PROMPT_KEYS.every(key => te(key, locale.value)))
+    if (!te('base.prompt.emotion', locale.value) || !te('base.prompt.emoji', locale.value) || !te('base.prompt.suffix', locale.value))
       return ''
 
     return [
