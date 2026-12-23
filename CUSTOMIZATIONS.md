@@ -11,11 +11,11 @@ artifacts, not the source of truth.
 - Original custom line base: `335f6cac7` (`v0.13.1` plus three upstream commits)
 - Current custom branch: `main`
 - Electron: upstream `43.8.4`
-- Last upstream sync: PR #4 (`samedog/sync/upstream-2026-11-16`) at `36113ac5c`
-- Upstream merge target: `upstream/main` at `36113ac5c` (2026-11-16)
-- Current patch baseline: `upstream/main` at `36113ac5c`
+- Last upstream sync: PR #11 (`samedog/sync/upstream-2026-12-22`) at `fb310abbc`
+- Upstream merge target: `upstream/main` at `fb310abbc` (2026-12-22)
+- Current patch baseline: `upstream/main` at `fb310abbc`
 - Current patch artifact: `patches/airi-custom-upstream-main.patch`
-- Fork version: the sync branch to `upstream/main` at `fb310abbc` carries upstream `0.16.2`, because the sync drops the fork version bump from the patch. Bump the fork version in its own PR after the sync merges, as PR #5 did for `0.15.5`. The Pocket Android and iOS build-number files keep the upstream values because this fork ships the Linux desktop build.
+- Fork version: `0.16.2` across all workspace manifests. The sync drops the fork version bump from the patch, and `upstream/main` also reports `0.16.2`, so bump the fork version in its own PR at release time, as PR #5 did for `0.15.5`. The Pocket Android and iOS build-number files keep the upstream values because this fork ships the Linux desktop build.
 
 The `v0.13.1` and `v0.14.1` tags are version references only. They are not patch bases.
 The previous custom tree is preserved on `custom/airi-v0.12`. Upstream is merged deliberately
